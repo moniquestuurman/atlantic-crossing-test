@@ -101,7 +101,7 @@ const KERST_GROEN = new Color("#2E9D50");
 function isChristmasMode(date = new Date()) {
   return (
     date.getMonth() === 11 &&
-    (date.getDate() === 15 || date.getDate() === 26)
+    (date.getDate() === 25 || date.getDate() === 26)
   );
 }
 
@@ -2010,6 +2010,26 @@ try {
   lastText.textColor = C.muted;
 
   last.addSpacer();
+
+  // ------------------------------------------------
+  // KERSTFIGUUR - RECHTSONDER IN DE WIDGET
+  // ------------------------------------------------
+
+  if (isChristmasMode()) {
+    const imageIndex = getChristmasImageIndex();
+    const christmasImage = await loadChristmasImage(imageIndex);
+
+    if (christmasImage) {
+      const christmasRow = widget.addStack();
+      christmasRow.layoutHorizontally();
+      christmasRow.addSpacer();
+
+      const christmasIcon = christmasRow.addImage(christmasImage);
+      christmasIcon.imageSize = new Size(58, 58);
+      christmasIcon.resizable = true;
+      christmasIcon.applyFittingContentMode();
+    }
+  }
 
 } catch(e) {
   const errorTitle = addIndentedText(
