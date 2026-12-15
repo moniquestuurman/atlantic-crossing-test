@@ -20,55 +20,38 @@ const modulePath = fm.joinPath(
 async function updateAndRun() {
   let downloaded = false;
 
-  // 1. Probeer de nieuwste versie op te halen.
   try {
-    // Tijdstempel voorkomt dat een oude versie uit de cache komt.
-    const request = new Request(GITHUB_URL + "?t=" + Date.now());
-    request.timeoutInterval = 30;
-
+    const request = new Request(GITHUB_URL + "&t=" + Date.now());
+    request.timeoutInterval = 8;
     const code = await request.loadString();
     const status = request.response && request.response.statusCode;
 
-    console.log("GitHub-status: " + status);
-
-    if (status && status !== 200) {
-      throw new Error("GitHub gaf status " + status);
-    }
-
     if (
+      status !== 200 ||
       !code ||
+      code.length < 500 ||
       !code.includes("module.exports.main = main;") ||
       !code.includes("async function main()")
     ) {
-      throw new Error("Gedownloade code is ongeldig");
+      throw new Error("Gedownloade code is ongeldig (status " + status + ")");
     }
 
-    fm.writeString(modulePath, code);
+    const oud = fm.fileExists(modulePath) ? fm.readString(modulePath) : null;
+    if (oud !== code) fm.writeString(modulePath, code);
     downloaded = true;
-
-    console.log("GitHub-update geladen");
   } catch (error) {
     console.log("GitHub niet bereikbaar: " + error);
   }
 
-  // 2. Gebruik de lokale versie als reserve.
   if (!fm.fileExists(modulePath)) {
-    throw new Error(
-      "Geen internetverbinding en geen lokale reserveversie"
-    );
+    throw new Error("Geen internetverbinding en geen lokale reserveversie");
   }
+  await fm.downloadFileFromiCloud(modulePath);
 
-  if (!downloaded) {
-    console.log("Lokale reserveversie wordt gebruikt");
-  }
-
-  // 3. Laad en voer de widget uit.
   const Maui = importModule(MODULE_NAME);
-
   if (!Maui || typeof Maui.main !== "function") {
     throw new Error("Widgetmodule kan niet worden gestart");
   }
-
   await Maui.main();
 }
 
