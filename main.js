@@ -89,10 +89,10 @@ const C = {
 // ==================================================
 
 const KERST_IMAGES = [
-  "https://raw.githubusercontent.com/moniquestuurman/atlantic-crossing-test/main/images/kerst/eland.png",
-  "https://raw.githubusercontent.com/moniquestuurman/atlantic-crossing-test/main/images/kerst/koekmannetje.png",
-  "https://raw.githubusercontent.com/moniquestuurman/atlantic-crossing-test/main/images/kerst/kerstman.png",
-  "https://raw.githubusercontent.com/moniquestuurman/atlantic-crossing-test/main/images/kerst/kerstboom.png"
+  "https://raw.githubusercontent.com/moniquestuurman/atlantic-crossing-test/main/widget/images/kerst/eland.png",
+  "https://raw.githubusercontent.com/moniquestuurman/atlantic-crossing-test/main/widget/images/kerst/koekmannetje.png",
+  "https://raw.githubusercontent.com/moniquestuurman/atlantic-crossing-test/main/widget/images/kerst/kerstman.png",
+  "https://raw.githubusercontent.com/moniquestuurman/atlantic-crossing-test/main/widget/images/kerst/kerstboom.png"
 ];
 
 const KERST_ROOD = new Color("#E53935");
