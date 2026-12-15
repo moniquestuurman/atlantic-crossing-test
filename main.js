@@ -1532,7 +1532,7 @@ try {
   mapImage.cornerRadius = 9;
   mapImage.resizable = true;
   mapImage.applyFillingContentMode();
-  mapImage.imageSize = new Size(370, 144);
+  mapImage.imageSize = new Size(350, 138);
 
   mapRow.addSpacer();
 
