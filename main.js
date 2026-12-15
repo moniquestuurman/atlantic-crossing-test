@@ -1,6 +1,6 @@
 
 // ==================================================
-// MAUI - ATLANTIC CROSSING 2.13.2
+// MAUI - ATLANTIC CROSSING 2.13.3
 // Scriptable widget voor iPhone en iPad
 //
 // GPS: Garmin MapShare
@@ -1299,7 +1299,7 @@ async function main() {
 const widget = new ListWidget();
 
 widget.backgroundColor = C.bg;
-widget.setPadding(16, 16, 16, 16);
+widget.setPadding(16, 20, 16, 20);
 widget.spacing = 6;
 
 try {
