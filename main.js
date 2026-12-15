@@ -1,6 +1,6 @@
 
 // ==================================================
-// MAUI - ATLANTIC CROSSING 2.15.1
+// MAUI - ATLANTIC CROSSING 2.15
 // Scriptable widget voor iPhone en iPad
 //
 // GPS: Garmin MapShare
@@ -12,26 +12,34 @@
 // Boot: Bavaria 38 Cruiser
 //
 // Wijzigingen 2.15:
+// - Kerstmodus op 25 en 26 december.
+// - Vier volledige kerstachtergronden, wisseling ieder heel uur.
+// - Vaste volgorde: eland, koekmannetje, kerstman, kerstboom.
+// - MAUI-titel met afwisselend rode en groene letters.
+// - Kerstachtergrond wordt automatisch geladen vanuit GitHub.
+// - Na 26 december automatisch terug naar de normale widget.
+//
+// Wijzigingen 2.14:
 // - Stroming van Open-Meteo is km/u: omrekening naar knopen gecorrigeerd.
 // - Vertrektijd vast in UTC (13:00Z), onafhankelijk van tijdzone toestel.
 // - Voortgangsbalk toont nu ook het grijze resterende deel.
-// - Nieuwste GPS-punt MET geldige fix wordt gebruikt.
+// - Nieuwste GPS-punt MET geldige fix wordt gebruikt (geen foutmelding
+//   meer als alleen het allerlaatste punt geen fix heeft).
 // - Kaarttegels parallel geladen en lokaal gecachet.
-// - Garmin-respons en Maui-data worden gecachet.
+// - Garmin-respons en Maui-data worden gecachet voor als er geen
+//   verbinding is (widget toont dan de laatst bekende gegevens).
 // - Kortere timeouts.
-// - Polar-kalibratie op gemiddelde snelheid van de laatste uren.
+// - Polar-kalibratie op gemiddelde snelheid van de laatste uren
+//   in plaats van een enkele momentopname.
 // - Meer marge tussen widgetrand, tekst en kaart.
-// - Weer-ETA loopt door op een tweede regel.
-//
-// KERST:
-// - Kerstmodus op 25 en 26 december.
-// - Eland -> koekmannetje -> kerstman -> kerstboom.
-// - Wisseling op ieder heel uur.
-// - MAUI rood-groen-rood-groen.
-// - PNG-afbeeldingen worden lokaal gecachet.
+// - Weer-ETA loopt door op een tweede regel in plaats van afgekapt.
+// - Ongebruikte code opgeruimd.
 //
 // Let op:
 // Het Bavaria-snelheidsmodel is een benadering.
+// Geen officieel polar diagram. De Weer-ETA gaat uit van een rechte koers
+// naar Barbados (geen gijp/VMG-optimalisatie), en is daardoor eerder
+// een ondergrens dan een voorspelling.
 // Niet gebruiken als navigatie- of veiligheidsinformatie.
 // ==================================================
 
@@ -45,13 +53,22 @@ const GARMIN_URL =
 const WEATHER_URL = "https://api.open-meteo.com/v1/forecast";
 const MARINE_URL = "https://marine-api.open-meteo.com/v1/marine";
 
-// 11 december 2026, 14:00 Nederlandse tijd = 13:00 UTC.
+// Kerstachtergronden.
+const CHRISTMAS_BACKGROUNDS = [
+  "https://raw.githubusercontent.com/moniquestuurman/atlantic-crossing/main/widget/images/kerst/eland.png",
+  "https://raw.githubusercontent.com/moniquestuurman/atlantic-crossing/main/widget/images/kerst/koekmannetje.png",
+  "https://raw.githubusercontent.com/moniquestuurman/atlantic-crossing/main/widget/images/kerst/kerstman.png",
+  "https://raw.githubusercontent.com/moniquestuurman/atlantic-crossing/main/widget/images/kerst/kerstboom.png"
+];
+
+// 11 december 2026, 14:00 Nederlandse tijd (CET = UTC+1) = 13:00 UTC.
 const DEPARTURE = new Date(Date.UTC(2026, 11, 11, 13, 0, 0));
 
 const START = {lat: 16.886, lon: -24.987};
 const DEST = {lat: 13.097, lon: -59.617};
 
-// Afmetingen van de getekende kaart.
+// Afmetingen van de getekende kaart (verhouding sluit aan op de
+// weergave in de widget, zodat er weinig wordt bijgesneden).
 const MAP_W = 665;
 const MAP_H = 245;
 const MAP_DISPLAY_H = 120;
@@ -63,14 +80,19 @@ const WIDGET_PAD_SIDE = 20;
 const WIDGET_PAD_BOTTOM = 14;
 const TEXT_INDENT = 8;
 
-// Breedte voortgangsbalk.
+// Aanname voor breedte voortgangsbalk (punten). Pas aan als de balk
+// op jouw toestel niet netjes tot de rand loopt.
 const BAR_W = 280;
 
 const WEATHER_FORECAST_DAYS = 16;
 const WEATHER_ROUTE_POINTS = 6;
 const WEATHER_STEP_HOURS = 1;
 
+// Open-Meteo geeft ocean_current_velocity standaard in km/u.
 const KMH_TO_KN = 0.539957;
+
+// Aantal uur terug waarover de gemiddelde snelheid voor de
+// polar-kalibratie wordt bepaald.
 const CALIBRATION_HOURS = 6;
 
 const C = {
@@ -85,38 +107,69 @@ const C = {
 };
 
 // ==================================================
-// KERSTMODUS - 25 EN 26 DECEMBER
+// KERSTMODUS
 // ==================================================
 
-const KERST_IMAGES = [
-  "https://raw.githubusercontent.com/moniquestuurman/atlantic-crossing/main/widget/images/kerst/eland.png",
-  "https://raw.githubusercontent.com/moniquestuurman/atlantic-crossing/main/widget/images/kerst/koekmannetje.png",
-  "https://raw.githubusercontent.com/moniquestuurman/atlantic-crossing/main/widget/images/kerst/kerstman.png",
-  "https://raw.githubusercontent.com/moniquestuurman/atlantic-crossing/main/widget/images/kerst/kerstboom.png"
-];
-
-const KERST_ROOD = new Color("#E53935");
-const KERST_GROEN = new Color("#2E9D50");
-
-function isChristmasMode(date = new Date()) {
+function isChristmasMode(date) {
   return (
     date.getMonth() === 11 &&
     (date.getDate() === 15 || date.getDate() === 26)
   );
 }
 
-function getChristmasImageIndex(date = new Date()) {
-  const midnight = new Date(
-    date.getFullYear(),
-    date.getMonth(),
-    date.getDate()
-  );
+function christmasImageIndex(date) {
+  // 25 december begint bij afbeelding 0.
+  // De cyclus loopt onafgebroken door op 26 december.
+  const hoursSinceStart =
+    (date.getDate() - 25) * 24 + date.getHours();
 
-  const hours = Math.floor(
-    (date.getTime() - midnight.getTime()) / 3600000
-  );
+  return hoursSinceStart % CHRISTMAS_BACKGROUNDS.length;
+}
 
-  return hours % 4;
+async function applyChristmasBackground(widget, date) {
+  if (!isChristmasMode(date)) return;
+
+  const index = christmasImageIndex(date);
+  const url = CHRISTMAS_BACKGROUNDS[index];
+
+  try {
+    const request = new Request(url);
+    request.timeoutInterval = 15;
+
+    const image = await request.loadImage();
+
+    if (image) {
+      widget.backgroundImage = image;
+      console.log("Kerstachtergrond geladen: " + index);
+    }
+  } catch (e) {
+    console.log("Kerstachtergrond laden mislukt: " + e);
+  }
+}
+
+function addMauiTitle(parent, christmasMode) {
+  if (!christmasMode) {
+    const title = parent.addText("MAUI");
+    title.font = Font.boldSystemFont(21);
+    title.textColor = C.yellow;
+    return;
+  }
+
+  const letters = [
+    {letter: "M", color: C.red},
+    {letter: "A", color: C.green},
+    {letter: "U", color: C.red},
+    {letter: "I", color: C.green}
+  ];
+
+  const titleStack = parent.addStack();
+  titleStack.layoutHorizontally();
+
+  for (const item of letters) {
+    const letter = titleStack.addText(item.letter);
+    letter.font = Font.boldSystemFont(21);
+    letter.textColor = item.color;
+  }
 }
 
 // ==================================================
@@ -206,48 +259,6 @@ function readCacheText(name) {
   }
 
   return null;
-}
-
-// ==================================================
-// KERSTAFBEELDINGEN LADEN EN CACHEN
-// ==================================================
-
-async function loadChristmasImage(index) {
-  const name = [
-    "eland.png",
-    "koekmannetje.png",
-    "kerstman.png",
-    "kerstboom.png"
-  ][index];
-
-  const path = cachePath("kerst_" + name);
-
-  // Eerst lokale afbeelding proberen.
-  try {
-    if (cacheFM.fileExists(path)) {
-      const cached = cacheFM.readImage(path);
-      if (cached) return cached;
-    }
-  } catch (e) {
-    console.log("Kerstcache lezen: " + e);
-  }
-
-  // Anders ophalen vanaf GitHub.
-  try {
-    const req = new Request(KERST_IMAGES[index]);
-    req.timeoutInterval = 10;
-
-    const image = await req.loadImage();
-
-    ensureCacheDir();
-    cacheFM.writeImage(path, image);
-
-    return image;
-
-  } catch (e) {
-    console.log("Kerstafbeelding laden: " + e);
-    return null;
-  }
 }
 
 // ==================================================
@@ -405,6 +416,7 @@ function orientTrackFromMindelo(track) {
   const firstDistance = distanceNM(START, first);
   const lastDistance = distanceNM(START, last);
 
+  // Het eerste punt hoort het dichtst bij Mindelo te liggen.
   if (lastDistance < firstDistance) {
     return track.slice().reverse();
   }
@@ -419,6 +431,8 @@ function parseGarminKML(xml) {
 
   let positions = [];
   let lineTrack = [];
+
+  // 1. Eerst de LineString uitlezen.
 
   const lineMatches = [
     ...xml.matchAll(
@@ -441,6 +455,8 @@ function parseGarminKML(xml) {
       lineTrack = parsed;
     }
   }
+
+  // 2. Losse Point-elementen uitlezen.
 
   const placemarks =
     xml.match(/<Placemark\b[^>]*>[\s\S]*?<\/Placemark>/gi) || [];
@@ -485,6 +501,8 @@ function parseGarminKML(xml) {
     throw new Error("Geen GPS-positie gevonden in Garmin KML");
   }
 
+  // 3. Nieuwste losse Point MET geldige GPS-fix bepalen.
+
   positions.sort((a, b) => {
     return (b.timestamp || 0) - (a.timestamp || 0);
   });
@@ -498,6 +516,8 @@ function parseGarminKML(xml) {
   }
 
   const boat = fixed[0];
+
+  // 4. Track kiezen.
 
   let track;
 
@@ -516,6 +536,8 @@ function parseGarminKML(xml) {
 
     console.log("Garmin-bron: losse Point-elementen");
   }
+
+  // 5. Trackrichting controleren.
 
   track = removeDuplicateTrackPoints(track);
   track = orientTrackFromMindelo(track);
@@ -576,6 +598,8 @@ function fmt(n, decimals=0) {
   });
 }
 
+// Gemiddelde snelheid (kn) over de laatste uren, uit de losse
+// GPS-punten met tijdstempel. Geeft null als er te weinig data is.
 function recentAverageSpeed(positions, hours) {
   const departureTS = DEPARTURE.getTime() / 1000;
 
@@ -747,6 +771,7 @@ async function getWeatherAlongRoute(points) {
     "&forecast_days=" + WEATHER_FORECAST_DAYS +
     "&timezone=GMT";
 
+  // ocean_current_velocity komt standaard in km/u binnen.
   const marineParameters =
     "hourly=ocean_current_velocity,ocean_current_direction" +
     "&forecast_days=" + WEATHER_FORECAST_DAYS +
@@ -882,6 +907,7 @@ function weatherAt(routeWeather, routeIndex, timestamp) {
 // STROMING ALS SNELHEIDSCOMPONENT
 // ==================================================
 
+// Stroomrichting = richting waarheen de stroom loopt.
 function currentAlongCourse(currentKn, currentDirection, course) {
   const angle = radians(
     angleDifference(currentDirection, course)
@@ -951,6 +977,8 @@ async function calculateWeatherETA(
       initialCourse
     );
 
+    // Kalibratie op gemiddelde snelheid van de laatste uren;
+    // alleen als die ontbreekt de momentane GPS-snelheid.
     const calSpeed = calibrationSpeed > 0.5
       ? calibrationSpeed
       : gpsSpeed;
@@ -1093,6 +1121,8 @@ async function calculateWeatherETA(
       elapsedHours += WEATHER_STEP_HOURS;
       simulatedTime += WEATHER_STEP_HOURS * 3600000;
     }
+
+    // REST VAN DE ROUTE NA DE WEERSVERWACHTING
 
     const remainingDistance = Math.max(
       0,
@@ -1286,8 +1316,10 @@ function prepareTrack(allTrack, boat, started) {
   } else {
     let candidates = allTrack.slice();
 
+    // Trackrichting opnieuw controleren vanaf Mindelo.
     candidates = orientTrackFromMindelo(candidates);
 
+    // Beginpunt zo dicht mogelijk bij Mindelo zoeken.
     let closestIndex = 0;
     let closestDistance = Infinity;
 
@@ -1308,6 +1340,7 @@ function prepareTrack(allTrack, boat, started) {
 
   track = removeDuplicateTrackPoints(track);
 
+  // Actuele positie als eindpunt toevoegen indien nodig.
   if (track.length > 0) {
     const lastPoint = track[track.length - 1];
 
@@ -1399,6 +1432,7 @@ async function makeMap(track, boat, ais) {
   const minTY = Math.floor(cropY / TILE);
   const maxTY = Math.floor((cropY + cropH) / TILE);
 
+  // Kaarttegels parallel ophalen (met lokale cache).
   const n = Math.pow(2, zoom);
   const jobs = [];
 
@@ -1435,6 +1469,7 @@ async function makeMap(track, boat, ais) {
     );
   }
 
+  // Gedeelde kaartprojectie.
   function mapPointZoomed(lat, lon) {
     const p = worldPixel(lat, lon, zoom);
 
@@ -1444,6 +1479,7 @@ async function makeMap(track, boat, ais) {
     );
   }
 
+  // Afgelegde track.
   const trackPixels = track.map(p =>
     mapPointZoomed(p[1], p[2])
   );
@@ -1452,6 +1488,7 @@ async function makeMap(track, boat, ais) {
     drawLine(ctx, trackPixels, C.blue, 4);
   }
 
+  // Posities.
   const current = mapPointZoomed(
     boat.lat,
     boat.lon
@@ -1467,8 +1504,10 @@ async function makeMap(track, boat, ais) {
     START.lon
   );
 
+  // Resterende route.
   drawDashedLine(ctx, current, destination);
 
+  // Vertrek.
   circle(ctx, start, 6, C.green, C.white);
 
   addLabel(
@@ -1479,6 +1518,7 @@ async function makeMap(track, boat, ais) {
     75
   );
 
+  // AIS-schepen.
   for (const ship of ais) {
     if (!validPosition(ship.lat, ship.lon)) continue;
 
@@ -1495,6 +1535,7 @@ async function makeMap(track, boat, ais) {
     circle(ctx, p, 4, C.grey, C.white);
   }
 
+  // Bestemming.
   circle(ctx, destination, 7, C.red, C.white);
 
   addLabel(
@@ -1505,6 +1546,7 @@ async function makeMap(track, boat, ais) {
     90
   );
 
+  // Actuele positie Maui.
   circle(ctx, current, 12, C.yellow, C.blue);
 
   addLabel(
@@ -1515,10 +1557,7 @@ async function makeMap(track, boat, ais) {
     55
   );
 
-  // ==================================================
-  // KAARTBRON
-  // ==================================================
-
+  // Kaartbron.
   ctx.setFont(Font.systemFont(9));
   ctx.setTextColor(Color.white());
 
@@ -1537,7 +1576,15 @@ async function makeMap(track, boat, ais) {
 async function main() {
 const widget = new ListWidget();
 
+// Kerstmodus bepalen op basis van lokale datum en tijd.
+const currentDate = new Date();
+const christmasMode = isChristmasMode(currentDate);
+
+// Normale achtergrond blijft de standaard.
 widget.backgroundColor = C.bg;
+
+// Op 25 en 26 december de gekozen kerstafbeelding laden.
+await applyChristmasBackground(widget, currentDate);
 
 widget.setPadding(
   WIDGET_PAD_TOP,
@@ -1549,6 +1596,7 @@ widget.setPadding(
 widget.spacing = 4;
 
 try {
+  // Garmin eerst vers; bij een fout de laatst bekende versie.
   const dataPromise = getMauiData();
 
   let garmin;
@@ -1577,6 +1625,7 @@ try {
 
   const started = Date.now() >= DEPARTURE.getTime();
 
+  // Track selecteren en corrigeren.
   const track = prepareTrack(
     allTrack,
     boat,
@@ -1586,6 +1635,7 @@ try {
   console.log("Garmin trackpunten: " + allTrack.length);
   console.log("Track na selectie: " + track.length);
 
+  // Afstanden.
   const current = {
     lat: boat.lat,
     lon: boat.lon
@@ -1602,6 +1652,7 @@ try {
         lon: track[0][2]
       };
 
+      // Stuk tussen Mindelo en het eerste trackpunt erbij tellen.
       const gap = distanceNM(START, first);
 
       if (gap < 30) {
@@ -1615,6 +1666,8 @@ try {
   }
 
   const remaining = distanceNM(current, DEST);
+
+  // Voortgang uitsluitend op basis van hemelsbrede afstand.
   const totalRouteDistance = distanceNM(START, DEST);
 
   const progress = started && totalRouteDistance > 0
@@ -1626,15 +1679,18 @@ try {
       )
     : 0;
 
+  // Garmin snelheid: km/u naar knopen.
   const speedKmh = Number(boat.velocity) || 0;
   const speed = speedKmh / 1.852;
 
   const course = Number(boat.course) || 0;
 
+  // Maui API gegevens.
   const wind = Number(data.boat?.aws_kn) || 0;
   const soc = Number(data.reading?.soc) || 0;
   const solar = Number(data.total_solar_w) || 0;
 
+  // Gemiddelde geografische voortgang.
   const elapsedHours = Math.max(
     0,
     (Date.now() - DEPARTURE.getTime()) / 3600000
@@ -1644,6 +1700,7 @@ try {
     ? (totalRouteDistance - remaining) / elapsedHours * 24
     : 0;
 
+  // Afstands-ETA.
   const distanceEtaDays = avgNM > 0
     ? remaining / avgNM
     : null;
@@ -1654,6 +1711,7 @@ try {
       )
     : null;
 
+  // Snelheids-ETA.
   const etaDays = speed > 0
     ? remaining / speed / 24
     : null;
@@ -1708,10 +1766,12 @@ try {
     );
   }
 
+  // AIS.
   const ais = Array.isArray(data.ais)
     ? data.ais
     : [];
 
+  // Garmin update-status.
   const lastSeen = boat.timestamp
     ? new Date(boat.timestamp * 1000)
     : null;
@@ -1725,27 +1785,8 @@ try {
   header.bottomAlignContent();
   header.addSpacer(TEXT_INDENT);
 
-  // ==================================================
-  // MAUI TITEL - KERSTKLEUREN
-  // ==================================================
-
-  if (isChristmasMode()) {
-    const letters = ["M", "A", "U", "I"];
-
-    for (let i = 0; i < letters.length; i++) {
-      const letter = header.addText(letters[i]);
-
-      letter.font = Font.boldSystemFont(21);
-      letter.textColor = i % 2 === 0
-        ? KERST_ROOD
-        : KERST_GROEN;
-    }
-
-  } else {
-    const title = header.addText("MAUI");
-    title.font = Font.boldSystemFont(21);
-    title.textColor = C.yellow;
-  }
+  // MAUI: normale gele titel of kerstkleuren.
+  addMauiTitle(header, christmasMode);
 
   header.addSpacer();
 
@@ -1791,7 +1832,7 @@ try {
   percentage.font = Font.boldSystemFont(24);
   percentage.textColor = C.white;
 
-  // Voortgangsbalk.
+  // Voortgangsbalk: blauwe vulling + grijs spoor dat de rest vult.
   const barRow = widget.addStack();
   barRow.layoutHorizontally();
   barRow.size = new Size(0, 8);
@@ -1913,7 +1954,7 @@ try {
   speedEtaLine.lineLimit = 2;
 
   // ------------------------------------------------
-  // Weer-ETA.
+  // Weer-ETA: eerste regel de ETA, tweede regel de toelichting.
   // ------------------------------------------------
 
   let weatherText;
@@ -2011,34 +2052,12 @@ try {
 
   last.addSpacer();
 
-  // ------------------------------------------------
-  // KERSTFIGUUR - RECHTSONDER IN DE WIDGET
-  // ------------------------------------------------
-
-  if (isChristmasMode()) {
-    const imageIndex = getChristmasImageIndex();
-    const christmasImage = await loadChristmasImage(imageIndex);
-
-    if (christmasImage) {
-      const christmasRow = widget.addStack();
-      christmasRow.layoutHorizontally();
-      christmasRow.addSpacer();
-
-      const christmasIcon = christmasRow.addImage(christmasImage);
-      christmasIcon.imageSize = new Size(58, 58);
-      christmasIcon.resizable = true;
-      christmasIcon.applyFittingContentMode();
-    }
-  }
-
 } catch(e) {
-  const errorTitle = addIndentedText(
-    widget,
-    "MAUI"
-  );
+  const errorHeader = widget.addStack();
+  errorHeader.layoutHorizontally();
+  errorHeader.addSpacer(TEXT_INDENT);
 
-  errorTitle.font = Font.boldSystemFont(18);
-  errorTitle.textColor = C.yellow;
+  addMauiTitle(errorHeader, christmasMode);
 
   const errorMessage = addIndentedText(
     widget,
@@ -2052,23 +2071,20 @@ try {
 }
 
 // ==================================================
-// VERVERSING - KERSTMODUS
+// VERVERSING
 // ==================================================
 
-const refreshNow = new Date();
-
-if (isChristmasMode(refreshNow)) {
-  // Eerstvolgende hele lokale uur.
-  const nextHour = new Date(refreshNow);
-  nextHour.setMinutes(0, 0, 0);
-  nextHour.setHours(nextHour.getHours() + 1);
+if (christmasMode) {
+  // Tijdens kerst verversen op het volgende hele uur.
+  const nextHour = new Date(currentDate);
+  nextHour.setHours(nextHour.getHours() + 1, 0, 0, 0);
 
   widget.refreshAfterDate = nextHour;
 
 } else {
-  // Normale verversing buiten de kerstdagen.
+  // Buiten kerst de oorspronkelijke verversing behouden.
   widget.refreshAfterDate =
-    new Date(Date.now() + 30 * 60 * 1000);
+    new Date(Date.now() + 30*60*1000);
 }
 
 Script.setWidget(widget);
