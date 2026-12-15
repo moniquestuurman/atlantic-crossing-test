@@ -61,6 +61,13 @@ const C = {
 // HULPFUNCTIES
 // ==================================================
 
+function addIndentedText(parent, text) {
+  const row = parent.addStack();
+  row.layoutHorizontally();
+  row.addSpacer(TEXT_INDENT);
+  return row.addText(text);
+}
+
 function addEtaText(parent, text, color) {
   const row = parent.addStack();
   row.layoutHorizontally();
@@ -1538,7 +1545,7 @@ try {
   const mapImage = mapRow.addImage(map);
   mapImage.cornerRadius = 9;
   mapImage.resizable = true;
-  mapImage.imageSize = new Size(360, 138);
+  mapImage.imageSize = new Size(370, 138);
 
   mapRow.addSpacer();
 
