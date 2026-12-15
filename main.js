@@ -1525,14 +1525,12 @@ try {
 
  const mapRow = widget.addStack();
   mapRow.layoutHorizontally();
-
   mapRow.addSpacer();
 
   const mapImage = mapRow.addImage(map);
   mapImage.cornerRadius = 9;
   mapImage.resizable = true;
-  mapImage.applyFillingContentMode();
-  mapImage.imageSize = new Size(340, 138);
+  mapImage.imageSize = new Size(350, 138);
 
   mapRow.addSpacer();
 
