@@ -1,6 +1,6 @@
 
 // ==================================================
-// MAUI - ATLANTIC CROSSING 2.15
+// MAUI - ATLANTIC CROSSING 2.15.1
 // Scriptable widget voor iPhone en iPad
 //
 // GPS: Garmin MapShare
