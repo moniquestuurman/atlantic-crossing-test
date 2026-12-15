@@ -64,8 +64,14 @@ const C = {
 function addIndentedText(parent, text) {
   const row = parent.addStack();
   row.layoutHorizontally();
+
   row.addSpacer(TEXT_INDENT);
-  return row.addText(text);
+
+  const label = row.addText(text);
+  label.lineLimit = 0;
+  label.minimumScaleFactor = 1;
+
+  return label;
 }
 
 function addIndentedStack(parent) {
