@@ -1,6 +1,6 @@
 
 // ==================================================
-// MAUI - ATLANTIC CROSSING 2.13
+// MAUI - ATLANTIC CROSSING 2.13.1
 // Scriptable widget voor iPhone en iPad
 //
 // GPS: Garmin MapShare
@@ -40,7 +40,7 @@ const DEST = {lat: 13.097, lon: -59.617};
 const MAP_W = 665;
 const MAP_H = 270;
 const TILE = 256;
-const TEXT_INDENT = 8;
+const TEXT_INDENT = 12;
 
 const WEATHER_FORECAST_DAYS = 16;
 const WEATHER_ROUTE_POINTS = 6;
@@ -1299,7 +1299,7 @@ async function main() {
 const widget = new ListWidget();
 
 widget.backgroundColor = C.bg;
-widget.setPadding(12, 12, 12, 12);
+widget.setPadding(16, 16, 16, 16);
 widget.spacing = 6;
 
 try {
@@ -1527,7 +1527,7 @@ try {
   mapImage.cornerRadius = 9;
   mapImage.resizable = true;
   mapImage.applyFillingContentMode();
-  mapImage.imageSize = new Size(370, 144);
+  mapImage.imageSize = new Size(350, 138);
 
   mapRow.addSpacer();
 
@@ -1632,7 +1632,7 @@ try {
 
   distanceEtaLine.font = Font.systemFont(9);
   distanceEtaLine.textColor = C.green;
-  distanceEtaLine.lineLimit = 2;
+  distanceEtaLine.lineLimit = 0;
 
   // Snelheids-ETA.
   const speedEtaLine = addIndentedText(
@@ -1654,7 +1654,7 @@ try {
 
   speedEtaLine.font = Font.systemFont(9);
   speedEtaLine.textColor = C.yellow;
-  speedEtaLine.lineLimit = 2;
+  speedEtaLine.lineLimit = 0;
 
   // Weer-ETA.
   let weatherText;
@@ -1690,7 +1690,7 @@ try {
 
     weatherText =
       "Weer-ETA niet beschikbaar: " +
-      reason.slice(0, 75);
+      reason;
   }
 
   const weatherLine = addIndentedText(
