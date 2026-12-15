@@ -1299,7 +1299,7 @@ async function main() {
 const widget = new ListWidget();
 
 widget.backgroundColor = C.bg;
-widget.setPadding(16, 20, 16, 20);
+widget.setPadding(16, 24, 16, 24);
 widget.spacing = 6;
 
 try {
@@ -1523,16 +1523,16 @@ try {
   // Kaart.
   const map = await makeMap(track, boat, ais);
 
-  const mapRow = widget.addStack();
+ const mapRow = widget.addStack();
   mapRow.layoutHorizontally();
-  mapRow.centerAlignContent();
+
+  mapRow.addSpacer();
 
   const mapImage = mapRow.addImage(map);
   mapImage.cornerRadius = 9;
   mapImage.resizable = true;
   mapImage.applyFillingContentMode();
-  mapImage.imageSize = new Size(350, 138);
-  mapRow.addSpacer();
+  mapImage.imageSize = new Size(370, 144);
 
   mapRow.addSpacer();
 
