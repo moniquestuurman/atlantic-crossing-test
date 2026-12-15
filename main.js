@@ -1516,29 +1516,6 @@ async function makeMap(track, boat, ais) {
   );
 
   // ==================================================
-  // KERSTFIGUUR - ALLEEN 25 EN 26 DECEMBER
-  // ==================================================
-
-  if (isChristmasMode()) {
-    const imageIndex = getChristmasImageIndex();
-    const christmasImage = await loadChristmasImage(imageIndex);
-
-    if (christmasImage) {
-      // Transparante PNG rechtsonder op de kaart.
-      // De kaartafmetingen en widgetindeling blijven gelijk.
-      ctx.drawImageInRect(
-        christmasImage,
-        new Rect(
-          MAP_W - 112,
-          MAP_H - 112,
-          100,
-          100
-        )
-      );
-    }
-  }
-
-  // ==================================================
   // KAARTBRON
   // ==================================================
 
