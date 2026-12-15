@@ -61,13 +61,15 @@ const C = {
 // HULPFUNCTIES
 // ==================================================
 
-function addIndentedText(parent, text) {
+function addEtaText(parent, text, color) {
   const row = parent.addStack();
   row.layoutHorizontally();
 
   row.addSpacer(TEXT_INDENT);
 
   const label = row.addText(text);
+  label.font = Font.systemFont(9);
+  label.textColor = color;
   label.lineLimit = 0;
   label.minimumScaleFactor = 1;
 
@@ -1536,7 +1538,7 @@ try {
   const mapImage = mapRow.addImage(map);
   mapImage.cornerRadius = 9;
   mapImage.resizable = true;
-  mapImage.imageSize = new Size(350, 138);
+  mapImage.imageSize = new Size(360, 138);
 
   mapRow.addSpacer();
 
@@ -1621,49 +1623,45 @@ try {
     "GEM. NM / 24 U"
   );
 
-  // Afstands-ETA.
-  const distanceEtaLine = addIndentedText(
-    widget,
+ // Afstands-ETA.
+const distanceEtaLine = addEtaText(
+  widget,
 
-    !started
-      ? "Afstands-ETA beschikbaar na vertrek"
+  !started
+    ? "Afstands-ETA beschikbaar na vertrek"
 
-      : distanceEtaDays === null
-        ? "Afstands-ETA niet te berekenen (nog geen gemiddelde voortgang)"
+    : distanceEtaDays === null
+      ? "Afstands-ETA niet te berekenen (nog geen gemiddelde voortgang)"
 
-        : "Afstands-ETA: Aankomst over " +
-          fmt(distanceEtaDays, 1) +
-          " dagen · op " +
-          distanceEtaDateText +
-          " om " +
-          distanceEtaTimeText
-  );
+      : "Afstands-ETA: Aankomst over " +
+        fmt(distanceEtaDays, 1) +
+        " dagen · op " +
+        distanceEtaDateText +
+        " om " +
+        distanceEtaTimeText,
 
-  distanceEtaLine.font = Font.systemFont(9);
-  distanceEtaLine.textColor = C.green;
-  distanceEtaLine.lineLimit = 0;
+  C.green
+);
 
   // Snelheids-ETA.
-  const speedEtaLine = addIndentedText(
-    widget,
+const speedEtaLine = addEtaText(
+  widget,
 
-    !started
-      ? "Snelheids-ETA beschikbaar na vertrek"
+  !started
+    ? "Snelheids-ETA beschikbaar na vertrek"
 
-      : etaDays === null
-        ? "Snelheids-ETA niet te berekenen (geen snelheid)"
+    : etaDays === null
+      ? "Snelheids-ETA niet te berekenen (geen snelheid)"
 
-        : "Snelheids-ETA: Aankomst over " +
-          fmt(etaDays, 1) +
-          " dagen · op " +
-          etaDateText +
-          " om " +
-          etaTimeText
-  );
+      : "Snelheids-ETA: Aankomst over " +
+        fmt(etaDays, 1) +
+        " dagen · op " +
+        etaDateText +
+        " om " +
+        etaTimeText,
 
-  speedEtaLine.font = Font.systemFont(9);
-  speedEtaLine.textColor = C.yellow;
-  speedEtaLine.lineLimit = 0;
+  C.yellow
+);
 
   // Weer-ETA.
   let weatherText;
@@ -1702,16 +1700,11 @@ try {
       reason;
   }
 
-  const weatherLine = addIndentedText(
-    widget,
-    weatherText
-  );
-
-  weatherLine.font = Font.systemFont(9);
-  weatherLine.textColor = C.blue;
-
-  // AANGEPAST: geen maximumaantal regels.
-  weatherLine.lineLimit = 0;
+ const weatherLine = addEtaText(
+  widget,
+  weatherText,
+  C.blue
+);
 
   // Bootgegevens.
   const extra = addIndentedText(
