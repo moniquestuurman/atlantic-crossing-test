@@ -3,8 +3,9 @@
 // Vaste loader - GitHub versie
 // ==================================================
 
+// main.js staat in de root van de repository (geen map "widget").
 const GITHUB_URL =
-  "https://raw.githubusercontent.com/moniquestuurman/atlantic-crossing-test/main/widget/main.js?update=1";
+  "https://raw.githubusercontent.com/moniquestuurman/atlantic-crossing-test/main/main.js";
 
 const MODULE_NAME = "MauiAtlanticMainTest";
 
@@ -21,10 +22,18 @@ async function updateAndRun() {
 
   // 1. Probeer de nieuwste versie op te halen.
   try {
-    const request = new Request(GITHUB_URL);
+    // Tijdstempel voorkomt dat een oude versie uit de cache komt.
+    const request = new Request(GITHUB_URL + "?t=" + Date.now());
     request.timeoutInterval = 30;
 
     const code = await request.loadString();
+    const status = request.response && request.response.statusCode;
+
+    console.log("GitHub-status: " + status);
+
+    if (status && status !== 200) {
+      throw new Error("GitHub gaf status " + status);
+    }
 
     if (
       !code ||
