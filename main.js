@@ -101,7 +101,7 @@ const KERST_GROEN = new Color("#2E9D50");
 function isChristmasMode(date = new Date()) {
   return (
     date.getMonth() === 11 &&
-    (date.getDate() === 25 || date.getDate() === 26)
+    (date.getDate() === 15 || date.getDate() === 26)
   );
 }
 
