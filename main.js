@@ -1,6 +1,6 @@
 
 // ==================================================
-// MAUI - ATLANTIC CROSSING 2.13.1
+// MAUI - ATLANTIC CROSSING 2.13.2
 // Scriptable widget voor iPhone en iPad
 //
 // GPS: Garmin MapShare
@@ -1503,6 +1503,8 @@ try {
   header.layoutHorizontally();
   header.bottomAlignContent();
 
+  header.addSpacer(10);
+
   const title = header.addText("MAUI");
   title.font = Font.boldSystemFont(21);
   title.textColor = C.yellow;
@@ -1513,6 +1515,8 @@ try {
   status.font = Font.boldSystemFont(9);
   status.textColor = C.yellow;
   status.rightAlignText();
+
+  header.addSpacer(10);
 
   headerRow.addSpacer();
 
