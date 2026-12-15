@@ -1201,8 +1201,21 @@ async function makeMap(track, boat, ais) {
           )
         );
       } catch(e) {
-        console.log("Kaarttegel: " + e);
-      }
+  const errorTitle = addIndentedText(widget, "MAUI");
+  errorTitle.font = Font.boldSystemFont(18);
+  errorTitle.textColor = C.yellow;
+
+  const errorMessage = addIndentedText(
+    widget,
+    "FOUT: " + String(e) +
+    "\nRegel: " + (e.lineNumber || e.line || "onbekend")
+  );
+
+  errorMessage.font = Font.systemFont(10);
+  errorMessage.textColor = C.red;
+
+  console.log("MAUI FOUT:", e);
+}
     }
   }
 
