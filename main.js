@@ -55,7 +55,7 @@ const DEST = {lat: 13.097, lon: -59.617};
 
 const MAP_W = 665;
 const MAP_H = 245;
-const MAP_DISPLAY_H = 112;
+const MAP_DISPLAY_H = 120;
 const TILE = 256;
 
 const WIDGET_PAD_TOP = 16;
