@@ -1842,13 +1842,9 @@ async function main() {
       "GEM. NM / 24 U"
     );
 
-
     // ------------------------------------------------
     // AFSTANDS-ETA
     // ------------------------------------------------
-
-    // Eerste helft van de extra verticale ruimte.
-    widget.addSpacer();
 
     const distanceEtaLine = addIndentedText(
       widget,
@@ -1915,6 +1911,10 @@ async function main() {
         " om " +
         fmtTime(weatherETA.date);
 
+      weatherNote = weatherETA.extrapolated
+        ? "Rest van de route op gemiddelde snelheid"
+        : "Volledig op weersverwachting";
+
     } else {
       const reason = String(
         weatherETA.error || "Onbekende fout"
@@ -1945,11 +1945,6 @@ async function main() {
       weatherNoteLine.font = Font.systemFont(9);
       weatherNoteLine.textColor = C.blue;
       weatherNoteLine.lineLimit = 2;
-    }
-
-    // Tweede helft van de extra verticale ruimte.
-    widget.addSpacer();
-
     }
 
     // ------------------------------------------------
