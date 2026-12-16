@@ -1748,6 +1748,7 @@ async function main() {
 
     const mapImage = mapRow.addImage(map);
     mapImage.cornerRadius = 9;
+    mapImage.clipsToBounds = true;
     mapImage.resizable = true;
     mapImage.applyFillingContentMode();
 
