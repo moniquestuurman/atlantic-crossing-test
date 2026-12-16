@@ -97,7 +97,7 @@ const KERST_AFBEELDINGEN = [
 function isKerstmodus(date) {
   return (
     date.getMonth() === 11 &&
-    (date.getDate() === 16 || date.getDate() === 26)
+    (date.getDate() === 25 || date.getDate() === 26)
   );
 }
 
