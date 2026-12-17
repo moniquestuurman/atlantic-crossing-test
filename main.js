@@ -1,5 +1,5 @@
 // ==================================================
-// MAUI - ATLANTIC CROSSING TESTSCRIPT 2.15.2
+// MAUI - ATLANTIC CROSSING 2.15.1
 // Scriptable widget voor iPhone en iPad
 //
 // GPS: Garmin MapShare
@@ -39,13 +39,6 @@
 // een ondergrens dan een voorspelling.
 // Niet gebruiken als navigatie- of veiligheidsinformatie.
 // ==================================================
-
-// ==================================================
-// TESTINSTELLING
-// Kies: "standaard", "halverwege", "bijna", "aangekomen",
-//       "kerst" of "uit" (automatische werking).
-// ==================================================
-const TEST_MODUS = "bijna";
 
 const BASE = "https://pimstolk.github.io/maui.github.io/data/";
 
@@ -167,50 +160,39 @@ async function laadAchtergrond(widget, url, label) {
   }
 }
 
-async function stelAchtergrondIn(widget, date, progress, remaining, testMode = "uit") {
-  const forced = testMode !== "uit";
-
-  // In testmodus wordt uitsluitend de gekozen achtergrond getoond.
-  if (forced && testMode === "kerst") {
+async function stelAchtergrondIn(widget, date, progress, remaining) {
+  if (isKerstmodus(date)) {
     const index = kerstAfbeeldingIndex(date);
-    await laadAchtergrond(widget, KERST_AFBEELDINGEN[index], "TEST kerst");
+    const url = KERST_AFBEELDINGEN[index];
+
+    await laadAchtergrond(widget, url, "Kerstachtergrond");
     return "kerst";
   }
 
-  if (!forced && isKerstmodus(date)) {
-    const index = kerstAfbeeldingIndex(date);
-    await laadAchtergrond(widget, KERST_AFBEELDINGEN[index], "Kerstachtergrond");
-    return "kerst";
-  }
-
+  // Buiten de kerstperiode de standaardachtergrond als uitgangspunt.
   widget.backgroundColor = C.bg;
 
   let url = null;
   let mode = "standaard";
 
-  if (forced) {
-    mode = testMode;
-    if (testMode === "halverwege") url = PROGRESS_AFBEELDINGEN.halfway;
-    else if (testMode === "bijna") url = PROGRESS_AFBEELDINGEN.almost;
-    else if (testMode === "aangekomen") url = PROGRESS_AFBEELDINGEN.arrived;
-    else if (testMode !== "standaard") {
-      console.log("Onbekende TEST_MODUS: " + testMode);
-      mode = "standaard";
-    }
-  } else {
-    if (bestemmingBereikt(remaining)) {
-      url = PROGRESS_AFBEELDINGEN.arrived;
-      mode = "aangekomen";
-    } else if (progress >= 90) {
-      url = PROGRESS_AFBEELDINGEN.almost;
-      mode = "bijna";
-    } else if (progress >= 49 && progress <= 56) {
-      url = PROGRESS_AFBEELDINGEN.halfway;
-      mode = "halverwege";
-    }
+  // De aankomstmodus heeft voorrang op de percentage-modi.
+  if (bestemmingBereikt(remaining)) {
+    url = PROGRESS_AFBEELDINGEN.arrived;
+    mode = "aangekomen";
+
+  } else if (progress >= 90) {
+    url = PROGRESS_AFBEELDINGEN.almost;
+    mode = "bijna";
+
+  } else if (progress >= 49 && progress <= 56) {
+    url = PROGRESS_AFBEELDINGEN.halfway;
+    mode = "halverwege";
   }
 
-  if (url) await laadAchtergrond(widget, url, "Achtergrondmodus " + mode);
+  if (url) {
+    await laadAchtergrond(widget, url, "Achtergrondmodus " + mode);
+  }
+
   return mode;
 }
 
@@ -1595,7 +1577,7 @@ async function main() {
   const widget = new ListWidget();
 
   const nu = new Date();
-  const kerst = TEST_MODUS === "kerst" || (TEST_MODUS === "uit" && isKerstmodus(nu));
+  const kerst = isKerstmodus(nu);
 
   // Standaardachtergrond instellen. Tijdens kerst direct de juiste
   // afbeelding laden; de overige modi worden bepaald zodra GPS bekend is.
@@ -1695,10 +1677,11 @@ async function main() {
     // Alleen de achtergrond verandert; alle widgetinhoud blijft gelijk.
     // Kerst is al ingesteld en heeft altijd voorrang.
     if (kerst) {
-      // Bij echte automatische kerstmodus aankomst blijven registreren.
-      if (TEST_MODUS === "uit") bestemmingBereikt(remaining);
+      // Ook tijdens kerst de aankomst registreren, zodat de aankomstmodus
+      // na 26 december niet gemist wordt als Maui weer van de bestemming wegvaart.
+      bestemmingBereikt(remaining);
     } else {
-      await stelAchtergrondIn(widget, nu, progress, remaining, TEST_MODUS);
+      await stelAchtergrondIn(widget, nu, progress, remaining);
     }
 
     const speedKmh = Number(boat.velocity) || 0;
