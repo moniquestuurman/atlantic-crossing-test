@@ -45,7 +45,7 @@
 // Kies: "standaard", "halverwege", "bijna", "aangekomen",
 //       "kerst" of "uit" (automatische werking).
 // ==================================================
-const TEST_MODUS = "halverwege";
+const TEST_MODUS = "kerst";
 
 const BASE = "https://pimstolk.github.io/maui.github.io/data/";
 
