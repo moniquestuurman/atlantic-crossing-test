@@ -1,5 +1,5 @@
 // ==================================================
-// MAUI - ATLANTIC CROSSING 2.14.1 
+// MAUI - ATLANTIC CROSSING 2.15.1
 // Scriptable widget voor iPhone en iPad
 //
 // GPS: Garmin MapShare
@@ -10,12 +10,14 @@
 // Route: Mindelo -> Barbados
 // Boot: Bavaria 38 Cruiser
 //
-// Kerstmodus:
-// - Alleen op 25 en 26 december.
-// - Elk heel uur een andere achtergrond.
-// - Volgorde: eland, koekmannetje, kerstman, kerstboom.
-// - MAUI: rood, groen, rood, groen.
-// - Vanaf 27 december normale widgetweergave.
+// Achtergrondmodi:
+// - Kerstmodus: 25 en 26 december; wisselt elke 10 minuten.
+// - Kerstman komt tweemaal zo vaak voor als iedere andere kerstafbeelding.
+// - Halverwege: 49% t/m 56% routevoortgang.
+// - We zijn er bijna: vanaf 90% routevoortgang.
+// - We zijn er: binnen 3 NM van Barbados; blijft daarna actief.
+// - Kerstmodus heeft altijd voorrang.
+// - MAUI is tijdens kerst rood, groen, rood, groen.
 //
 // Wijzigingen 2.14:
 // - Stroming van Open-Meteo is km/u: omrekening naar knopen gecorrigeerd.
@@ -84,64 +86,122 @@ const C = {
 };
 
 // ==================================================
-// KERSTMODUS
+// ACHTERGRONDMODI
 // ==================================================
 
+const IMAGE_BASE =
+  "https://raw.githubusercontent.com/moniquestuurman/atlantic-crossing/main/widget/images/";
+
 const KERST_AFBEELDINGEN = [
-  "https://raw.githubusercontent.com/moniquestuurman/atlantic-crossing/main/widget/images/kerst/eland.png",
-  "https://raw.githubusercontent.com/moniquestuurman/atlantic-crossing/main/widget/images/kerst/koekmannetje.png",
-  "https://raw.githubusercontent.com/moniquestuurman/atlantic-crossing/main/widget/images/kerst/kerstman.png",
-  "https://raw.githubusercontent.com/moniquestuurman/atlantic-crossing/main/widget/images/kerst/kerstboom.png"
+  IMAGE_BASE + "kerst/beer.jpeg",
+  IMAGE_BASE + "kerst/kerstman.png",
+  IMAGE_BASE + "kerst/eland.png",
+  IMAGE_BASE + "kerst/kerstboom.png",
+  IMAGE_BASE + "kerst/pinguin.jpeg",
+  IMAGE_BASE + "kerst/kerstman.png",
+  IMAGE_BASE + "kerst/koekenmannetje.png",
+  IMAGE_BASE + "kerst/rendieren.jpeg"
 ];
+
+const PROGRESS_AFBEELDINGEN = {
+  halfway: IMAGE_BASE + "progress/50procent.jpeg",
+  almost: IMAGE_BASE + "progress/landinzicht.jpeg",
+  arrived: IMAGE_BASE + "progress/finish.jpeg"
+};
+
+const KERST_WISSEL_INTERVAL_MS = 10 * 60 * 1000;
+const AANKOMST_GRENS_NM = 3;
 
 function isKerstmodus(date) {
   return (
     date.getMonth() === 11 &&
-    (date.getDate() === 16 || date.getDate() === 17)
+    (date.getDate() === 25 || date.getDate() === 26)
   );
 }
 
 function kerstAfbeeldingIndex(date) {
-  return date.getHours() % KERST_AFBEELDINGEN.length;
+  const interval = Math.floor(
+    date.getTime() / KERST_WISSEL_INTERVAL_MS
+  );
+
+  return ((interval % KERST_AFBEELDINGEN.length) +
+    KERST_AFBEELDINGEN.length) %
+    KERST_AFBEELDINGEN.length;
 }
 
-async function stelKerstAchtergrondIn(widget, date) {
-  if (!isKerstmodus(date)) {
-    widget.backgroundColor = C.bg;
-    return;
+function bestemmingBereikt(remaining) {
+  const cacheName = "bestemming-bereikt.txt";
+  let reached = readCacheText(cacheName) === "true";
+
+  if (!reached && Number.isFinite(remaining) &&
+      remaining <= AANKOMST_GRENS_NM) {
+    reached = true;
+    writeCacheText(cacheName, "true");
   }
 
-  const index = kerstAfbeeldingIndex(date);
-  const url = KERST_AFBEELDINGEN[index];
+  return reached;
+}
 
+async function laadAchtergrond(widget, url, label) {
   try {
     const request = new Request(url);
     request.timeoutInterval = 15;
 
     const afbeelding = await request.loadImage();
-
     widget.backgroundImage = afbeelding;
 
-    console.log(
-      "Kerstachtergrond geladen: " + url
-    );
+    console.log(label + " geladen: " + url);
+    return true;
 
   } catch (e) {
-    console.log(
-      "Kerstachtergrond laden mislukt: " + e
-    );
-
+    console.log(label + " laden mislukt: " + e);
     widget.backgroundColor = C.bg;
+    return false;
   }
+}
+
+async function stelAchtergrondIn(widget, date, progress, remaining) {
+  if (isKerstmodus(date)) {
+    const index = kerstAfbeeldingIndex(date);
+    const url = KERST_AFBEELDINGEN[index];
+
+    await laadAchtergrond(widget, url, "Kerstachtergrond");
+    return "kerst";
+  }
+
+  // Buiten de kerstperiode de standaardachtergrond als uitgangspunt.
+  widget.backgroundColor = C.bg;
+
+  let url = null;
+  let mode = "standaard";
+
+  // De aankomstmodus heeft voorrang op de percentage-modi.
+  if (bestemmingBereikt(remaining)) {
+    url = PROGRESS_AFBEELDINGEN.arrived;
+    mode = "aangekomen";
+
+  } else if (progress >= 90) {
+    url = PROGRESS_AFBEELDINGEN.almost;
+    mode = "bijna";
+
+  } else if (progress >= 49 && progress <= 56) {
+    url = PROGRESS_AFBEELDINGEN.halfway;
+    mode = "halverwege";
+  }
+
+  if (url) {
+    await laadAchtergrond(widget, url, "Achtergrondmodus " + mode);
+  }
+
+  return mode;
 }
 
 function volgendeVerversing(date) {
   if (isKerstmodus(date)) {
-    const nextHour = new Date(date);
-    nextHour.setMinutes(0, 0, 0);
-    nextHour.setHours(nextHour.getHours() + 1);
+    const nextInterval =
+      Math.floor(date.getTime() / KERST_WISSEL_INTERVAL_MS) + 1;
 
-    return nextHour;
+    return new Date(nextInterval * KERST_WISSEL_INTERVAL_MS);
   }
 
   return new Date(date.getTime() + 30 * 60 * 1000);
@@ -1231,7 +1291,7 @@ async function loadTile(zoom, x, y) {
   req.timeoutInterval = 8;
 
   req.headers = {
-    "User-Agent": "MauiScriptableWidget/2.14"
+    "User-Agent": "MauiScriptableWidget/2.16"
   };
 
   const img = await req.loadImage();
@@ -1519,8 +1579,13 @@ async function main() {
   const nu = new Date();
   const kerst = isKerstmodus(nu);
 
-  // Achtergrond één keer instellen, vóór de widgetinhoud.
-  await stelKerstAchtergrondIn(widget, nu);
+  // Standaardachtergrond instellen. Tijdens kerst direct de juiste
+  // afbeelding laden; de overige modi worden bepaald zodra GPS bekend is.
+  widget.backgroundColor = C.bg;
+
+  if (kerst) {
+    await stelAchtergrondIn(widget, nu, 0, Infinity);
+  }
 
   widget.setPadding(
     WIDGET_PAD_TOP,
@@ -1608,6 +1673,16 @@ async function main() {
           100
         )
       : 0;
+
+    // Alleen de achtergrond verandert; alle widgetinhoud blijft gelijk.
+    // Kerst is al ingesteld en heeft altijd voorrang.
+    if (kerst) {
+      // Ook tijdens kerst de aankomst registreren, zodat de aankomstmodus
+      // na 26 december niet gemist wordt als Maui weer van de bestemming wegvaart.
+      bestemmingBereikt(remaining);
+    } else {
+      await stelAchtergrondIn(widget, nu, progress, remaining);
+    }
 
     const speedKmh = Number(boat.velocity) || 0;
     const speed = speedKmh / 1.852;
