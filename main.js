@@ -1601,8 +1601,7 @@ async function main() {
   // afbeelding laden; de overige modi worden bepaald zodra GPS bekend is.
   widget.backgroundColor = C.bg;
 
-  if (kerst) {
-    await stelAchtergrondIn(widget, nu, 0, Infinity);
+await stelAchtergrondIn(widget, nu, 0, Infinity, TEST_MODUS);
   }
 
   widget.setPadding(
