@@ -1602,7 +1602,6 @@ async function main() {
   widget.backgroundColor = C.bg;
 
 await stelAchtergrondIn(widget, nu, 0, Infinity, TEST_MODUS);
-  }
 
   widget.setPadding(
     WIDGET_PAD_TOP,
